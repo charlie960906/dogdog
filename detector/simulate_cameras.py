@@ -21,17 +21,18 @@ from demo_config import DEMO_CAMERA
 from firebase_store import add_sightings, clear_sightings
 
 # 虛擬鏡頭：名稱、位置、熱門程度（平均每小時大約幾隻狗）
+# ※ 電腦鏡頭那支（demo_config.py 的 CAM-03）永遠不模擬，它的資料只來自 detect_dogs.py
 CAMERAS = [
     {"camera_id": "CAM-01 東側門",     "lat": 24.1225, "lng": 120.6795, "rate": 2.4},
     {"camera_id": "CAM-02 圖書館旁",   "lat": 24.1213, "lng": 120.6750, "rate": 1.2},
-    # 現場演示用的「電腦鏡頭」：熱門程度最高 → 一定是熱區 #1（見 demo_config.py）
-    {**DEMO_CAMERA, "rate": 4.2, "real_camera": True},
     {"camera_id": "CAM-04 宿舍區",     "lat": 24.1255, "lng": 120.6720, "rate": 0.9},
     {"camera_id": "CAM-05 校外街口",   "lat": 24.1290, "lng": 120.6810, "rate": 2.0},
     {"camera_id": "CAM-06 市場周邊",   "lat": 24.1150, "lng": 120.6830, "rate": 1.5},
     {"camera_id": "CAM-07 公園",       "lat": 24.1300, "lng": 120.6690, "rate": 0.4},
     {"camera_id": "CAM-08 停車場",     "lat": 24.1170, "lng": 120.6700, "rate": 0.3},
 ]
+# 保險：電腦鏡頭的名稱不能出現在模擬清單裡
+CAMERAS = [c for c in CAMERAS if c["camera_id"] != DEMO_CAMERA["camera_id"]]
 
 
 def activity(hour):
@@ -82,6 +83,7 @@ def seed_history(args, hours):
                 n = poisson(lam)
                 if n > 0:
                     reports.append(make_report(cam, start + slot * 600 + random.uniform(0, 600), n))
+    print(f"※ {DEMO_CAMERA['camera_id']} 永遠不模擬，資料只來自電腦鏡頭 (detect_dogs.py)")
     inserted = upload(reports, args)
     total = sum(r["dog_count"] for r in reports)
     where = "（測試模式，未上傳）" if args.dry_run else "到 Firebase"
@@ -90,13 +92,11 @@ def seed_history(args, hours):
 
 def live(args, interval):
     print(f"即時模擬中，每 {interval} 秒回報一次（Ctrl+C 停止）")
-    print(f"※ {DEMO_CAMERA['camera_id']} 不模擬，即時資料交給電腦鏡頭 (detect_dogs.py)")
+    print(f"※ {DEMO_CAMERA['camera_id']} 永遠不模擬，資料只來自電腦鏡頭 (detect_dogs.py)")
     while True:
         hour_of_day = time.localtime().tm_hour
         batch = []
         for cam in CAMERAS:
-            if cam.get("real_camera"):
-                continue
             n = poisson(cam["rate"] * activity(hour_of_day) * 0.3)
             if n > 0:
                 batch.append(make_report(cam, time.time(), n))
