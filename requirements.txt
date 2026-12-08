@@ -1,0 +1,5 @@
+# 上傳資料到 Firebase（模擬鏡頭和 YOLO 鏡頭都需要）
+firebase-admin>=6.5
+# 只有「真的 YOLO 鏡頭」(detector/detect_dogs.py) 需要
+ultralytics>=8.3
+lap>=0.5.12  # YOLO 追蹤器需要（同一隻狗只算一次）

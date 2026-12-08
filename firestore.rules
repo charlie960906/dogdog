@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 流浪狗回報：任何人（網站）都可以讀，但不能從網頁寫入或刪除。
+    // 鏡頭程式用「服務帳戶金鑰」(Admin SDK) 上傳，Admin SDK 不受這裡的規則限制。
+    match /sightings/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+    // 其他集合一律不開放
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

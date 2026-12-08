@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>流浪狗熱點地圖</title>
+  <link href="https://cdn.jsdelivr.net/npm/mapbox-gl@3.9.4/dist/mapbox-gl.css" rel="stylesheet">
+  <link href="style.css" rel="stylesheet">
+</head>
+<body>
+  <aside id="panel">
+    <header>
+      <h1>流浪狗熱點分析平台</h1>
+      <p class="sub">YOLO 鏡頭辨識「是不是小狗」→ 上傳 Firebase → 網站即時讀取並統計熱區</p>
+    </header>
+
+    <section class="controls">
+      <label for="window">統計時間</label>
+      <select id="window">
+        <option value="1">最近 1 小時</option>
+        <option value="6">最近 6 小時</option>
+        <option value="24" selected>最近 24 小時（一天）</option>
+        <option value="72">最近 3 天</option>
+        <option value="168">最近 7 天</option>
+      </select>
+      <span id="updated" class="muted"></span>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><span class="num" id="stat-dogs">–</span><span class="lbl">偵測到的狗（隻次）</span></div>
+      <div class="stat"><span class="num" id="stat-hotspots">–</span><span class="lbl">熱區數量</span></div>
+      <div class="stat"><span class="num" id="stat-cameras">–</span><span class="lbl">監測鏡頭</span></div>
+    </section>
+
+    <section>
+      <h2>每小時偵測數</h2>
+      <div id="hourly" class="hourly" aria-label="每小時偵測數長條圖"></div>
+      <div class="hourly-axis"><span id="hourly-start"></span><span>現在</span></div>
+    </section>
+
+    <section>
+      <h2>熱區排行</h2>
+      <ol id="hotspot-list" class="list"></ol>
+      <p id="no-hotspots" class="muted" hidden>這段時間內還沒有形成熱區。</p>
+    </section>
+
+    <section>
+      <h2>圖層</h2>
+      <label class="toggle"><input type="checkbox" id="layer-heat" checked> 熱力圖</label>
+      <label class="toggle"><input type="checkbox" id="layer-hotspots" checked> 熱區範圍</label>
+      <label class="toggle"><input type="checkbox" id="layer-cameras" checked> 鏡頭位置</label>
+      <div class="legend">
+        <span><i class="sw high"></i>高</span>
+        <span><i class="sw mid"></i>中</span>
+        <span><i class="sw low"></i>低</span>
+        <span><i class="sw none"></i>0（尚無）</span>
+      </div>
+    </section>
+
+    <footer class="muted">
+      熱區算法：每個監測點是一個熱區（半徑 150m），統計時間範圍內鏡頭偵測到的狗隻次 → 依次數排名、分級。
+    </footer>
+  </aside>
+
+  <main id="map"></main>
+  <div id="error" class="error" hidden></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/mapbox-gl@3.9.4/dist/mapbox-gl.js"></script>
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

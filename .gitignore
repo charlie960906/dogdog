@@ -1,0 +1,9 @@
+# Firebase 服務帳戶金鑰：等同資料庫的管理員密碼，絕對不能上傳到 GitHub 或分享給別人
+serviceAccountKey.json
+*-firebase-adminsdk-*.json
+
+# 本地資料 / 模型權重
+server/sightings.db
+*.pt
+__pycache__/
+.firebase/
