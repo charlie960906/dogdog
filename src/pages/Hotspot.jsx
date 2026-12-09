@@ -193,6 +193,8 @@ export default function Hotspot() {
   const reloadCommunity = community.reload;
   const [toasts, setToasts] = useState([]);
   const [flashRank, setFlashRank] = useState(null);
+  // 每小時偵測數圖表要看哪一支監視器（＝哪一個熱區）；'all' = 全部加總
+  const [chartCam, setChartCam] = useState('all');
 
   const containerRef = useRef(null);
   const { mapRef, styleVersion } = useMapbox(containerRef, { center: HOTSPOT_CENTER, zoom: HOTSPOT_ZOOM, language: 'zh-Hant' });
@@ -217,8 +219,15 @@ export default function Hotspot() {
       hotspots: ZONES.length
         ? zoneHotspots(inWindow, ZONES, dogReports, { reportWeight: REPORT_WEIGHT, reportRadius: REPORT_RADIUS_M, hours: avgHours })
         : findHotspots(inWindow),
-      cameras: withZoneCameras(cameraSummary(inWindow)),
+      cameras: withZoneCameras(cameraSummary(inWindow)).map((c) => ({ ...c, avg: Math.round((c.dogs / avgHours) * 10) / 10 })),
       hourly: hourlyCounts(inWindow, now, Math.min(hours, 168)),
+      // 每支監視器各自的每小時偵測數（每個熱區就是一支監視器）
+      hourlyByCam: Object.fromEntries(
+        [...new Set([...ZONES.map((z) => z.camera_id), ...inWindow.map((s) => s.camera_id)])].map((cam) => [
+          cam,
+          hourlyCounts(inWindow.filter((s) => s.camera_id === cam), now, Math.min(hours, 168)),
+        ])
+      ),
     };
     // tick：時間窗會隨時間往前滑動，每分鐘重新計算一次
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -329,7 +338,7 @@ export default function Hotspot() {
         .setHTML(
           `<div class="space-y-1"><p class="font-bold text-sm">${escapeHtml(p.camera_id)}</p>${
             p.real ? '<p class="text-xs font-semibold text-secondary">● 現場 YOLO 鏡頭</p>' : ''
-          }<p class="text-xs opacity-80">偵測到 ${p.dogs} 隻次（${p.reports} 次回報）</p><p class="text-xs opacity-70">最後回報：${p.last_ts ? escapeHtml(fmtTime(p.last_ts)) : '尚無'}</p></div>`
+          }<p class="text-xs opacity-80">這裡的流浪狗數量大約為 ${p.avg ?? 0} 隻（每小時平均）</p><p class="text-xs opacity-70">最後回報：${p.last_ts ? escapeHtml(fmtTime(p.last_ts)) : '尚無'}</p></div>`
         )
         .addTo(map);
     };
@@ -340,7 +349,7 @@ export default function Hotspot() {
       new mapboxgl.Popup()
         .setLngLat(e.lngLat)
         .setHTML(
-          `<div class="space-y-1"><p class="font-bold text-sm">熱區 #${p.rank}（等級：${escapeHtml(p.level)}）</p><p class="text-xs opacity-80">平均每小時 ${p.dogs} 隻（累計 ${p.total} 隻次）・民眾通報 ${p.reports} 件・熱度 ${p.score}</p><p class="text-xs opacity-70">鏡頭半徑約 ${p.radius_m} 公尺</p><p class="text-xs opacity-70">鏡頭：${cams.map(escapeHtml).join('、')}</p></div>`
+          `<div class="space-y-1"><p class="font-bold text-sm">熱區 #${p.rank}（等級：${escapeHtml(p.level)}）</p><p class="text-xs opacity-80">這裡的流浪狗數量大約為 ${p.dogs} 隻（每小時平均）</p><p class="text-xs opacity-70">民眾通報 ${p.reports} 件・熱度 ${p.score}</p><p class="text-xs opacity-70">鏡頭半徑約 ${p.radius_m} 公尺</p><p class="text-xs opacity-70">鏡頭：${cams.map(escapeHtml).join('、')}</p></div>`
         )
         .addTo(map);
     };
@@ -405,7 +414,17 @@ export default function Hotspot() {
     Object.entries(LAYER_GROUPS).forEach(([key, ids]) => ids.forEach((id) => map.setLayoutProperty(id, 'visibility', layers[key] ? 'visible' : 'none')));
   }, [data, layers, mapRef, styleVersion]);
 
-  const hourly = data.hourly;
+  const hourly = (chartCam !== 'all' && data.hourlyByCam[chartCam]) || data.hourly;
+  const chartAvg = hourly.length ? Math.round((hourly.reduce((a, v) => a + v, 0) / hourly.length) * 10) / 10 : 0;
+  const chartPeak = hourly.length ? Math.max(...hourly) : 0;
+  // 選單：依熱區排名排列，沒有在熱區裡的鏡頭排最後
+  const chartOptions = [
+    ...data.hotspots.map((h) => [h.cameras[0], `熱區 #${h.rank}・${h.cameras[0]}`]),
+    ...Object.keys(data.hourlyByCam)
+      .filter((c) => !data.hotspots.some((h) => h.cameras.includes(c)))
+      .map((c) => [c, c]),
+  ];
+  const windowLabel = (TIME_WINDOWS.find(([h]) => h === hours)?.[1] || `最近 ${hours} 小時`).replace(/（.*）/, '');
   const maxHourly = Math.max(1, ...hourly);
   const statusText =
     status.kind === 'live' ? `Firebase 即時同步中・最後更新 ${fmtTime(status.lastSync)}` : status.kind === 'error' ? 'Firebase 連線失敗' : '連線 Firebase 中…';
@@ -442,15 +461,29 @@ export default function Hotspot() {
       {community.error && <ErrorAlert title="民眾通報讀取失敗" message={community.error} onRetry={() => community.reload(true)} />}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard label="偵測到的狗（隻次）" value={data.totalDogs.toLocaleString('zh-TW')} tone="text-primary" note="統計時間範圍內累計" />
+        <StatCard
+          label="平均每小時偵測到的狗"
+          value={`${Math.round((data.totalDogs / data.avgHours) * 10) / 10} 隻`}
+          tone="text-primary"
+          note={`${windowLabel}累計 ${data.totalDogs.toLocaleString('zh-TW')} 隻次`}
+        />
         <StatCard
           label={`民眾通報的狗（近 ${REPORT_DAYS} 天）`}
-          value={community.loading && !community.data ? '…' : data.dogReports.length}
+          value={community.loading && !community.data ? '…' : `${data.dogReports.length} 件`}
           tone="text-secondary"
-          note={`其中 ${data.reportsInZones} 件在熱區 ${REPORT_RADIUS_M} 公尺內`}
+          note={`其中 ${data.reportsInZones} 件在監測熱區附近（${REPORT_RADIUS_M} 公尺內）`}
         />
-        <StatCard label="監測熱區" value={data.hotspots.length} note={`${data.cameras.length} 支鏡頭・每點半徑 150 公尺`} />
-        <StatCard label="最熱區域" value={data.hotspots[0]?.dogs > 0 ? `#${data.hotspots[0].rank}` : '—'} tone="text-accent" note={data.hotspots[0]?.dogs > 0 ? data.hotspots[0].cameras.join('、') : '尚無偵測紀錄'} />
+        <StatCard
+          label="監測熱區"
+          value={`${data.hotspots.length} 處`}
+          note={`${data.hotspots.filter((h) => h.dogs > 0).length} 處有狗出沒・每處半徑 150 公尺`}
+        />
+        <StatCard
+          label="最熱區域"
+          value={data.hotspots[0]?.dogs > 0 ? `${data.hotspots[0].dogs} 隻/時` : '—'}
+          tone="text-accent"
+          note={data.hotspots[0]?.dogs > 0 ? `#1 ${data.hotspots[0].cameras.join('、')}（每小時平均）` : '尚無偵測紀錄'}
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -520,12 +553,28 @@ export default function Hotspot() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
         <section className="lg:col-span-8 surface-card p-5">
-          <h2 className="font-display text-lg font-bold mb-4">每小時偵測數</h2>
-          <div className="flex items-end gap-[2px] h-32" aria-label="每小時偵測數長條圖">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 className="font-display text-lg font-bold">每小時偵測數</h2>
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-base-content/65">監視器／熱區</span>
+              <select value={chartCam} onChange={(e) => setChartCam(e.target.value)} className="select select-bordered select-sm max-w-[16rem]">
+                <option value="all">全部監視器（加總）</option>
+                {chartOptions.map(([cam, label]) => (
+                  <option key={cam} value={cam}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="text-xs text-base-content/65 mb-3 tabular-nums">
+            {chartCam === 'all' ? '全部監視器' : chartCam}・平均每小時 {chartAvg} 隻・最高 {chartPeak} 隻
+          </p>
+          <div className="flex items-end gap-[2px] h-32" aria-label={`每小時偵測數長條圖（${chartCam === 'all' ? '全部監視器' : chartCam}）`}>
             {hourly.map((v, i) => (
               <div
                 key={i}
-                title={`${hourly.length - i} 小時前～${hourly.length - i - 1} 小時前：${v} 隻次`}
+                title={`${hourly.length - i} 小時前～${hourly.length - i - 1} 小時前：${v} 隻`}
                 className="flex-1 rounded-t bg-primary/75 hover:bg-primary transition-colors min-h-[2px]"
                 style={{ height: `${(v / maxHourly) * 100}%` }}
               ></div>
@@ -585,7 +634,7 @@ export default function Hotspot() {
           <div>
             <h2 className="font-display text-lg font-bold">民眾通報與走失協尋的狗</h2>
             <p className="text-sm text-base-content/65 mt-1">
-              最近 {REPORT_DAYS} 天、有地點的狗狗通報，依離監測點的距離排序；{REPORT_RADIUS_M} 公尺內的會計入該熱區（1 件 = {REPORT_WEIGHT} 隻次熱度）。
+              最近 {REPORT_DAYS} 天、有地點的狗狗通報，依離監測點的距離排序；{REPORT_RADIUS_M} 公尺內的會計入該熱區（1 件 = 每小時 {REPORT_WEIGHT} 隻的熱度）。
             </p>
           </div>
           <div className="flex gap-2 shrink-0">

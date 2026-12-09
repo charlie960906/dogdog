@@ -20,16 +20,16 @@ import time
 from demo_config import DEMO_CAMERA
 from firebase_store import add_sightings, clear_sightings
 
-# 虛擬鏡頭：名稱、位置、熱門程度 rate = 一整天平均每小時幾隻狗（網頁熱區顯示的就是這個平均，約 4～10 隻）
+# 虛擬鏡頭：名稱、位置、熱門程度 rate = 一整天平均每小時幾隻狗（網頁熱區顯示的就是這個平均，約 1～10 隻）
 # ※ 電腦鏡頭那支（demo_config.py 的 CAM-03）永遠不模擬，它的資料只來自 detect_dogs.py
 CAMERAS = [
-    {"camera_id": "CAM-01 東側門",     "lat": 24.1225, "lng": 120.6795, "rate": 7.6},
-    {"camera_id": "CAM-02 圖書館旁",   "lat": 24.1213, "lng": 120.6750, "rate": 6.4},
-    {"camera_id": "CAM-04 宿舍區",     "lat": 24.1255, "lng": 120.6720, "rate": 5.6},
-    {"camera_id": "CAM-05 校外街口",   "lat": 24.1290, "lng": 120.6810, "rate": 7.2},
-    {"camera_id": "CAM-06 市場周邊",   "lat": 24.1150, "lng": 120.6830, "rate": 6.8},
-    {"camera_id": "CAM-07 公園",       "lat": 24.1300, "lng": 120.6690, "rate": 5.2},
-    {"camera_id": "CAM-08 停車場",     "lat": 24.1170, "lng": 120.6700, "rate": 4.9},
+    {"camera_id": "CAM-01 東側門",     "lat": 24.1225, "lng": 120.6795, "rate": 7.8},
+    {"camera_id": "CAM-02 圖書館旁",   "lat": 24.1213, "lng": 120.6750, "rate": 4.8},
+    {"camera_id": "CAM-04 宿舍區",     "lat": 24.1255, "lng": 120.6720, "rate": 3.5},
+    {"camera_id": "CAM-05 校外街口",   "lat": 24.1290, "lng": 120.6810, "rate": 8.3},
+    {"camera_id": "CAM-06 市場周邊",   "lat": 24.1150, "lng": 120.6830, "rate": 6.2},
+    {"camera_id": "CAM-07 公園",       "lat": 24.1300, "lng": 120.6690, "rate": 2.2},
+    {"camera_id": "CAM-08 停車場",     "lat": 24.1170, "lng": 120.6700, "rate": 1.7},
 ]
 # 保險：電腦鏡頭的名稱不能出現在模擬清單裡
 CAMERAS = [c for c in CAMERAS if c["camera_id"] != DEMO_CAMERA["camera_id"]]
