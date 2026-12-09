@@ -70,7 +70,7 @@ Firebase Cloud Firestore（雲端資料庫）
      appId: "1:1234567890:web:abcdef..."
    };
    ```
-5. 打開專案的 [`web/config.js`](web/config.js)，把 `FIREBASE: { ... }` 大括號裡的 6 行換成你自己的這 6 行，存檔。
+5. 打開專案的 [`src/lib/hotspotConfig.js`](src/lib/hotspotConfig.js)，把 `FIREBASE_CONFIG = { ... }` 大括號裡的內容換成你自己的這幾行，存檔。
 
 > 這個 `apiKey` 不是密碼，本來就是放在網頁裡用的。真正保護資料的是步驟 3 的規則。
 
@@ -102,7 +102,7 @@ python detector/simulate_cameras.py --reset
 看到「已上傳過去 24 小時的模擬資料到 Firebase：xxx 筆回報」就成功了。
 回到 Firebase 主控台 → Firestore Database →「資料」分頁，應該會看到 `sightings` 集合和很多文件。
 
-想要地圖即時變化的話，加 `--live`（每 30 秒上傳一次，Ctrl+C 停止）：
+想要地圖即時變化的話，加 `--live`（每 10 秒上傳一次，Ctrl+C 停止）：
 
 ```powershell
 python detector/simulate_cameras.py --live --hours 0
@@ -110,13 +110,16 @@ python detector/simulate_cameras.py --live --hours 0
 
 ## 步驟 8：在自己電腦打開網站
 
-網站用到 JavaScript 模組，**不能直接雙擊 index.html 開**，要用一個小伺服器：
+網站是 React 專案，**不能直接雙擊 index.html 開**，要用開發伺服器（需要 Node.js）。第一次先安裝套件：
 
 ```powershell
-python -m http.server 5050 --directory web
+npm install
+```
+```powershell
+npm run dev
 ```
 
-打開 <http://localhost:5050>。左上角出現「🟢 Firebase 即時同步中」就代表成功。
+打開 <http://localhost:5173/hotspot>。右上角時間選單下方出現綠點「Firebase 即時同步中」就代表成功。
 這時候另一個終端機跑 `--live`，地圖上的數字會自己更新，不用重新整理。
 
 ## 步驟 9（選做）：把網站放上網路（Firebase Hosting）
@@ -134,11 +137,14 @@ firebase use --add
 ```
 （選你的專案，別名輸入 `default`）
 ```powershell
+npm run build
+```
+```powershell
 firebase deploy
 ```
 
 完成後會顯示網址，例如 `https://stray-dog-map.web.app`。
-專案裡的 `firebase.json` 已經設定好：網站資料夾是 `web/`，規則檔是 `firestore.rules`（之後改規則也可以用這個指令一起更新）。
+專案裡的 `firebase.json` 已經設定好：網站資料夾是建置後的 `dist/`（每次部署前要先 `npm run build`），規則檔是 `firestore.rules`（之後改規則也可以用這個指令一起更新）。
 
 > 如果你有替 Mapbox 金鑰加 URL 限制，記得把這個新網址也加進去。
 
@@ -150,20 +156,20 @@ firebase deploy
 python detector/detect_dogs.py --source 0 --camera-id "CAM-01 東側門" --lat 24.1225 --lng 120.6795 --show
 ```
 
-每 30 秒會把這段時間看到幾隻不同的狗上傳到 Firebase，網站會即時顯示。
+每 10 秒會把這段時間看到幾隻不同的狗上傳到 Firebase（沒看到狗就不上傳），網站會即時顯示。
 
 ## 常見問題
 
 | 狀況 | 原因 / 解法 |
 |---|---|
 | Python 顯示「找不到 Firebase 金鑰」 | `serviceAccountKey.json` 沒放對位置或檔名不對（注意 Windows 可能藏了副檔名，變成 `serviceAccountKey.json.json`） |
-| 網站顯示「還沒設定 Firebase」 | `web/config.js` 的 `FIREBASE` 還是範例值，回到步驟 4 |
+| 網站顯示「讀取 Firebase 失敗」 | `src/lib/hotspotConfig.js` 的 `FIREBASE_CONFIG` 填錯，回到步驟 4 |
 | 網站顯示 `permission-denied` | 步驟 3 的規則沒發布成功 |
-| 網站一片空白、主控台說 CORS / module | 直接雙擊開了 index.html，要用步驟 8 的方式開 |
+| 網站一片空白 | 直接雙擊開了 index.html，要用步驟 8 的 `npm run dev` 開 |
 | 地圖有出來但沒有任何熱點 | Firestore 裡沒資料，或資料都超過所選的時間範圍，重跑步驟 7 |
 
 ## 免費額度（Spark 方案）
 
 Firestore 免費方案每天大約：**讀取 5 萬次、寫入 2 萬次、刪除 2 萬次**。
 - 每一筆回報 = 1 次寫入；網站每打開一次，會讀取時間範圍內的每一筆（例如 24 小時約 200 筆 = 200 次讀取）。
-- 所以 `--live` 預設 30 秒一次，不要改成太小、也不要整天開著，課堂展示綽綽有餘。
+- 所以 `--live` 預設 10 秒一次，展示時開就好，不要整天開著（整天開著可能超過每天 2 萬次寫入的上限）。

@@ -9,7 +9,7 @@
 
 用法：
     python detector/simulate_cameras.py                 # 上傳過去 24 小時的模擬資料
-    python detector/simulate_cameras.py --live          # 上傳後每 30 秒即時回報一次
+    python detector/simulate_cameras.py --live          # 上傳後每 10 秒即時回報一次
     python detector/simulate_cameras.py --reset --live  # 先清空 Firebase 上的舊資料
 """
 import argparse
@@ -83,7 +83,7 @@ def seed_history(args, hours):
                 n = poisson(lam)
                 if n > 0:
                     reports.append(make_report(cam, start + slot * 600 + random.uniform(0, 600), n))
-    print(f"※ {DEMO_CAMERA['camera_id']} 永遠不模擬，資料只來自電腦鏡頭 (detect_dogs.py)")
+    print(f"※ {DEMO_CAMERA['camera_id'].split()[0]}使用電腦鏡頭實際辨識 不使用模擬資料")
     inserted = upload(reports, args)
     total = sum(r["dog_count"] for r in reports)
     where = "（測試模式，未上傳）" if args.dry_run else "到 Firebase"
@@ -91,8 +91,8 @@ def seed_history(args, hours):
 
 
 def live(args, interval):
-    print(f"即時模擬中，每 {interval} 秒回報一次（Ctrl+C 停止）")
-    print(f"※ {DEMO_CAMERA['camera_id']} 永遠不模擬，資料只來自電腦鏡頭 (detect_dogs.py)")
+    print(f"傳送模擬資料，每{interval:g}秒回報一次（Ctrl+C 停止）")
+    print(f"※ {DEMO_CAMERA['camera_id'].split()[0]}使用電腦鏡頭實際辨識 不使用模擬資料")
     while True:
         hour_of_day = time.localtime().tm_hour
         batch = []
@@ -114,7 +114,7 @@ def main():
     p.add_argument("--key", help="Firebase 服務帳戶金鑰路徑（預設：專案資料夾/serviceAccountKey.json）")
     p.add_argument("--hours", type=int, default=24, help="要產生過去幾小時的資料（0 = 不產生）")
     p.add_argument("--live", action="store_true", help="持續即時回報")
-    p.add_argument("--interval", type=float, default=30,
+    p.add_argument("--interval", type=float, default=10,
                    help="即時回報間隔（秒）。免費方案每天限 2 萬次寫入，不要設太小")
     p.add_argument("--reset", action="store_true", help="先清空 Firebase 上的舊資料")
     p.add_argument("--seed", type=int, help="亂數種子（固定後每次結果一樣）")

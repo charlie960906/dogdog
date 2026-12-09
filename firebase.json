@@ -1,7 +1,16 @@
 {
   "hosting": {
-    "public": "web",
-    "ignore": ["firebase.json", "**/.*"]
+    "public": "dist",
+    "ignore": [
+      "firebase.json",
+      "**/.*"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
   },
   "firestore": {
     "rules": "firestore.rules"

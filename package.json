@@ -1,0 +1,30 @@
+{
+  "name": "strayhome",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "description": "浪浪回家 Stray Home — 台灣流浪動物公益通報、認養與流浪狗熱點分析平台（React）",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "chart.js": "4.6.2",
+    "datatables.net-dt": "3.1.6",
+    "firebase": "12.19.0",
+    "lucide-react": "1.79.0",
+    "mapbox-gl": "3.36.1",
+    "qrcode-generator": "1.4.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@vitejs/plugin-react": "6.3.0",
+    "daisyui": "5.8.3",
+    "tailwindcss": "4.3.5",
+    "vite": "8.3.8"
+  }
+}
