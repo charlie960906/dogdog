@@ -194,6 +194,7 @@ export function showToast(message, type = 'success') {
 }
 
 const NAV_SUBMENU = [
+  { href: 'hotspot.html', label: '流浪狗熱點分析', desc: 'YOLO 鏡頭辨識・民眾通報・即時熱區地圖' },
   { href: 'stats.html', label: '政府收容統計', desc: '全台入所統計與分布圖表' },
   { href: 'stats-reports.html', label: '本站通報統計', desc: '發現通報與走失協尋趨勢' },
   { href: 'news.html', label: '最新消息', desc: '新文易數動保新聞聚合' },
@@ -320,6 +321,7 @@ export function initPageShell({ activePage = '' } = {}) {
                 <li><a href="report-found.html" class="hover:text-primary transition-colors">通報路上發現</a></li>
                 <li><a href="report-lost.html" class="hover:text-primary transition-colors">刊登走失寵物</a></li>
                 <li><a href="map.html" class="hover:text-primary transition-colors">互動救援地圖</a></li>
+                <li><a href="hotspot.html" class="hover:text-primary transition-colors">流浪狗熱點分析</a></li>
                 <li><a href="stats-reports.html" class="hover:text-primary transition-colors">本站通報統計</a></li>
               </ul>
             </div>
@@ -349,7 +351,7 @@ export function initPageShell({ activePage = '' } = {}) {
 
           <div class="border-t border-base-content/10 mt-10 pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-base-content/60">
             <p>© ${new Date().getFullYear()} 浪浪回家 Stray Home · 台灣流浪動物公益資訊平台</p>
-            <p>資料串接：Google Sheets 公開資料 · 新文易數 tag.observe.tw · Mapbox</p>
+            <p>資料串接：Google Sheets 公開資料 · 新文易數 tag.observe.tw · Mapbox · Firebase</p>
           </div>
         </div>
       </footer>

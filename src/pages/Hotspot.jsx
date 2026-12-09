@@ -5,7 +5,7 @@ import { collection, getFirestore, onSnapshot, orderBy, query, where } from 'fir
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { ErrorAlert } from '../components/ui.jsx';
-import { cameraSummary, distanceM, findHotspots, heatGeojson, hourlyCounts, nearestZoneIndex, zoneHotspots } from '../lib/hotspot.js';
+import { cameraSummary, coveredHours, distanceM, findHotspots, heatGeojson, hourlyCounts, nearestZoneIndex, reportPointsGeojson, zoneHotspots } from '../lib/hotspot.js';
 import { fetchCommunityReports } from '../lib/data.js';
 import {
   FIREBASE_CONFIG,
@@ -32,7 +32,8 @@ const LAYER_GROUPS = {
   cameras: ['cameras', 'cameras-live'],
   reports: ['reports', 'reports-label'],
 };
-const REPORT_COLOR = { found: '#D96B27', lost: '#C87D28' };
+// 同一地點同時有「發現」和「走失」通報時用深紅色
+const REPORT_COLOR = { found: '#D96B27', lost: '#C87D28', mixed: '#9A3412' };
 
 // 通報日期是「2026/12/8」這種格式，轉成當天 0 點的時間戳（秒）
 function reportDayTs(item) {
@@ -116,7 +117,7 @@ function addLayers(map) {
         ['to-string', ['get', 'rank']],
         '\n',
         ['to-string', ['get', 'dogs']],
-        ' 隻次',
+        ' 隻/時',
         ['case', ['>', ['get', 'reports'], 0], ['concat', '・通報 ', ['to-string', ['get', 'reports']]], ''],
       ],
       'text-size': 13,
@@ -155,8 +156,8 @@ function addLayers(map) {
     type: 'circle',
     source: 'reports',
     paint: {
-      'circle-radius': 9,
-      'circle-color': ['match', ['get', 'source'], 'lost', REPORT_COLOR.lost, REPORT_COLOR.found],
+      'circle-radius': ['case', ['>', ['get', 'count'], 1], 11, 9],
+      'circle-color': ['match', ['get', 'source'], 'lost', REPORT_COLOR.lost, 'mixed', REPORT_COLOR.mixed, REPORT_COLOR.found],
       'circle-stroke-color': '#FFFDF9',
       'circle-stroke-width': 2,
     },
@@ -165,7 +166,7 @@ function addLayers(map) {
     id: 'reports-label',
     type: 'symbol',
     source: 'reports',
-    layout: { 'text-field': ['match', ['get', 'source'], 'lost', '失', '發'], 'text-size': 10, 'text-allow-overlap': true, 'icon-allow-overlap': true },
+    layout: { 'text-field': ['get', 'label'], 'text-size': 11, 'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'], 'text-allow-overlap': true },
     paint: { 'text-color': '#FFFDF9' },
   });
 }
@@ -205,14 +206,16 @@ export default function Hotspot() {
     const dogReports = pickDogReports(community.data?.items || [], now);
     const realCams = new Set(sightings.filter((s) => s.source === 'yolo').map((s) => s.camera_id));
     if (LIVE_CAMERA_ID) realCams.add(LIVE_CAMERA_ID);
+    const avgHours = coveredHours(inWindow, now, hours);
     return {
       inWindow,
       realCams,
       totalDogs: inWindow.reduce((a, s) => a + s.dog_count, 0),
+      avgHours,
       dogReports,
       reportsInZones: dogReports.filter((r) => r.zoneCamera).length,
       hotspots: ZONES.length
-        ? zoneHotspots(inWindow, ZONES, dogReports, { reportWeight: REPORT_WEIGHT, reportRadius: REPORT_RADIUS_M })
+        ? zoneHotspots(inWindow, ZONES, dogReports, { reportWeight: REPORT_WEIGHT, reportRadius: REPORT_RADIUS_M, hours: avgHours })
         : findHotspots(inWindow),
       cameras: withZoneCameras(cameraSummary(inWindow)),
       hourly: hourlyCounts(inWindow, now, Math.min(hours, 168)),
@@ -241,7 +244,7 @@ export default function Hotspot() {
         {
           id,
           title: `現場鏡頭偵測到 ${d.dog_count} 隻小狗！`,
-          sub: hs ? `${d.camera_id} → 熱區 #${hs.rank} 累計 ${hs.dogs} 隻次（等級 ${hs.level}）` : `${d.camera_id}・已上傳到 Firebase`,
+          sub: hs ? `${d.camera_id} → 熱區 #${hs.rank} 平均每小時 ${hs.dogs} 隻（等級 ${hs.level}）` : `${d.camera_id}・已上傳到 Firebase`,
         },
         ...list,
       ].slice(0, 4));
@@ -337,18 +340,22 @@ export default function Hotspot() {
       new mapboxgl.Popup()
         .setLngLat(e.lngLat)
         .setHTML(
-          `<div class="space-y-1"><p class="font-bold text-sm">熱區 #${p.rank}（等級：${escapeHtml(p.level)}）</p><p class="text-xs opacity-80">鏡頭 ${p.dogs} 隻次・民眾通報 ${p.reports} 件・熱度 ${p.score}</p><p class="text-xs opacity-70">鏡頭半徑約 ${p.radius_m} 公尺</p><p class="text-xs opacity-70">鏡頭：${cams.map(escapeHtml).join('、')}</p></div>`
+          `<div class="space-y-1"><p class="font-bold text-sm">熱區 #${p.rank}（等級：${escapeHtml(p.level)}）</p><p class="text-xs opacity-80">平均每小時 ${p.dogs} 隻（累計 ${p.total} 隻次）・民眾通報 ${p.reports} 件・熱度 ${p.score}</p><p class="text-xs opacity-70">鏡頭半徑約 ${p.radius_m} 公尺</p><p class="text-xs opacity-70">鏡頭：${cams.map(escapeHtml).join('、')}</p></div>`
         )
         .addTo(map);
     };
     const onReport = (e) => {
       const p = e.features[0].properties;
-      new mapboxgl.Popup({ maxWidth: '260px' })
+      const items = JSON.parse(p.items);
+      new mapboxgl.Popup({ maxWidth: '280px' })
         .setLngLat(e.features[0].geometry.coordinates)
         .setHTML(
-          `<div class="space-y-1"><p class="text-xs font-semibold" style="color:${REPORT_COLOR[p.source] || REPORT_COLOR.found}">${escapeHtml(p.sourceLabel)}・${escapeHtml(p.date)}</p><p class="font-bold text-sm">${escapeHtml(p.name)}</p><p class="text-xs opacity-80">${escapeHtml(p.location)}</p>${
-            p.zoneCamera ? `<p class="text-xs opacity-70">已計入 ${escapeHtml(p.zoneCamera)} 熱區</p>` : ''
-          }<a href="/pet?source=${encodeURIComponent(p.source)}&id=${encodeURIComponent(p.id)}" data-spa-link class="btn btn-xs btn-primary mt-1">查看通報內容</a></div>`
+          `<div class="space-y-2">${items.length > 1 ? `<p class="text-xs opacity-70">這個地點有 ${items.length} 件通報</p>` : ''}${items
+            .map(
+              (it) =>
+                `<div class="space-y-0.5"><p class="text-xs font-semibold" style="color:${REPORT_COLOR[it.source] || REPORT_COLOR.found}">${escapeHtml(it.sourceLabel)}・${escapeHtml(it.date)}</p><p class="font-bold text-sm">${escapeHtml(it.name)}</p><p class="text-xs opacity-80">${escapeHtml(it.location)}</p><a href="/pet?source=${encodeURIComponent(it.source)}&id=${encodeURIComponent(it.id)}" data-spa-link class="btn btn-xs btn-primary mt-1">查看通報內容</a></div>`
+            )
+            .join('<hr class="opacity-15" />')}${items[0].zoneCamera ? `<p class="text-xs opacity-70">已計入 ${escapeHtml(items[0].zoneCamera)} 熱區</p>` : ''}</div>`
         )
         .addTo(map);
     };
@@ -382,14 +389,7 @@ export default function Hotspot() {
       heat.features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [r.lng, r.lat] }, properties: { dogs: Math.max(REPORT_WEIGHT, 1) } })
     );
     map.getSource('heat').setData(heat);
-    map.getSource('reports').setData({
-      type: 'FeatureCollection',
-      features: data.dogReports.map((r) => ({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [r.lng, r.lat] },
-        properties: { id: r.id, source: r.source, sourceLabel: r.sourceLabel, name: r.name, date: r.date, location: r.location, zoneCamera: r.zoneCamera || '' },
-      })),
-    });
+    map.getSource('reports').setData(reportPointsGeojson(data.dogReports));
     map.getSource('hotspots').setData({
       type: 'FeatureCollection',
       features: data.hotspots.map((h) => ({ type: 'Feature', geometry: circlePolygon(h.lng, h.lat, h.radius_m), properties: { ...h, color: LEVEL_COLOR[h.level] } })),
@@ -506,7 +506,7 @@ export default function Hotspot() {
                         </span>
                       </span>
                       <span className="text-right shrink-0">
-                        <span className="block tabular-nums text-sm font-bold">{h.dogs} 隻</span>
+                        <span className="block tabular-nums text-sm font-bold">{h.dogs} 隻/時</span>
                         {h.reports > 0 && <span className="block tabular-nums text-[11px] text-base-content/60">熱度 {h.score}</span>}
                       </span>
                     </button>
@@ -661,7 +661,7 @@ export default function Hotspot() {
           <li className="rounded-xl bg-base-200 p-4">
             <p className="text-xs font-semibold text-primary tabular-nums">STEP 3・結合民眾通報</p>
             <p className="mt-1.5 text-base-content/75 leading-relaxed">
-              每個監測點是一個熱區。熱度 = 鏡頭偵測隻次 + 附近 {REPORT_RADIUS_M} 公尺內的民眾通報／走失協尋 × {REPORT_WEIGHT}，依熱度排名並分成高／中／低三級。
+              每個監測點是一個熱區。熱度 = 鏡頭平均每小時偵測隻數 + 附近 {REPORT_RADIUS_M} 公尺內的民眾通報／走失協尋 × {REPORT_WEIGHT}，依熱度排名並分成高／中／低三級。
             </p>
           </li>
         </ol>

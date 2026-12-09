@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>流浪狗熱點分析 — 浪浪回家 Stray Home</title>
+    <meta name="description" content="YOLO 鏡頭辨識流浪狗並即時上傳 Firebase，結合民眾通報與走失協尋，找出流浪狗出沒熱區。" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#D96B27" />
+    <link rel="icon" type="image/png" href="icons/favicon-48.png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/mapbox-gl@3.36.1/dist/mapbox-gl.css" rel="stylesheet" />
+    <!-- Tailwind + daisyUI 預先編譯好的樣式（npm run build:legacy-css 產生） -->
+    <link rel="stylesheet" href="css/tailwind.css" />
+    <link rel="stylesheet" href="css/style.css" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('strayhome-theme') === 'strayhomedark' ? 'strayhomedark' : 'strayhome';
+          document.documentElement.setAttribute('data-theme', t);
+          if (t === 'strayhomedark') document.documentElement.classList.add('dark');
+          if (localStorage.getItem('strayhome-lang') === 'en') {
+            document.documentElement.classList.add('i18n-pending');
+            document.documentElement.lang = 'en';
+            setTimeout(function () { document.documentElement.classList.remove('i18n-pending'); }, 2500);
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-base-100 text-base-content min-h-screen flex flex-col">
+    <div id="site-header"></div>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+        <div>
+          <p class="text-xs font-medium text-secondary mb-1">AI 鏡頭辨識 × 民眾通報協尋 × Firebase 即時資料庫</p>
+          <h1 class="font-display text-3xl font-bold">流浪狗熱點分析</h1>
+          <p class="text-sm text-base-content/70 mt-1 max-w-3xl">
+            校園監測鏡頭以 YOLO 模型辨識畫面中「是不是小狗」，每 10 秒把狗隻數上傳 Firebase；再結合民眾在本站上傳的「通報發現」與「走失協尋」，統計各監測點的出沒熱度，找出浪浪最常出現的熱區。
+          </p>
+        </div>
+        <div class="flex flex-col items-start md:items-end gap-1.5 shrink-0">
+          <label for="hotspot-window" class="sr-only">統計時間</label>
+          <select id="hotspot-window" class="select select-bordered select-sm"></select>
+          <p class="text-xs text-base-content/60 inline-flex items-center gap-1.5">
+            <span id="hs-status-dot" class="inline-block w-2 h-2 rounded-full bg-warning"></span>
+            <span id="hs-status">連線 Firebase 中…</span>
+          </p>
+        </div>
+      </div>
+
+      <div id="hs-error"></div>
+      <div id="hs-report-error"></div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="surface-card p-5">
+          <p class="text-xs text-base-content/65">偵測到的狗（隻次）</p>
+          <p id="hs-kpi-dogs" class="text-2xl sm:text-3xl font-bold tabular-nums mt-1 text-primary">—</p>
+          <p class="text-xs text-base-content/55 mt-1">統計時間範圍內累計</p>
+        </div>
+        <div class="surface-card p-5">
+          <p id="hs-kpi-reports-label" class="text-xs text-base-content/65">民眾通報的狗</p>
+          <p id="hs-kpi-reports" class="text-2xl sm:text-3xl font-bold tabular-nums mt-1 text-secondary">…</p>
+          <p id="hs-kpi-reports-note" class="text-xs text-base-content/55 mt-1">讀取中</p>
+        </div>
+        <div class="surface-card p-5">
+          <p class="text-xs text-base-content/65">監測熱區</p>
+          <p id="hs-kpi-zones" class="text-2xl sm:text-3xl font-bold tabular-nums mt-1">—</p>
+          <p id="hs-kpi-zones-note" class="text-xs text-base-content/55 mt-1">每點半徑 150 公尺</p>
+        </div>
+        <div class="surface-card p-5">
+          <p class="text-xs text-base-content/65">最熱區域</p>
+          <p id="hs-kpi-top" class="text-2xl sm:text-3xl font-bold tabular-nums mt-1 text-accent">—</p>
+          <p id="hs-kpi-top-note" class="text-xs text-base-content/55 mt-1">尚無偵測紀錄</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-8 relative">
+          <div id="hotspot-map" class="w-full h-[560px] rounded-2xl overflow-hidden border border-base-content/15"></div>
+          <div id="hs-toasts" class="absolute top-3 left-3 right-14 z-10 flex flex-col gap-2 pointer-events-none" aria-live="polite"></div>
+        </div>
+        <aside class="lg:col-span-4 surface-card p-4 h-[560px] flex flex-col">
+          <h2 class="font-display text-base font-bold pb-3 border-b border-base-content/10 flex items-center gap-2">
+            <i data-lucide="flame" class="w-4 h-4 text-primary"></i>
+            <span>熱區排行</span>
+          </h2>
+          <ol id="hs-rank" class="flex-1 overflow-y-auto divide-y divide-base-content/10 mt-1"></ol>
+        </aside>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
+        <section class="lg:col-span-8 surface-card p-5">
+          <h2 class="font-display text-lg font-bold mb-4">每小時偵測數</h2>
+          <div id="hs-hourly" class="flex items-end gap-[2px] h-32" aria-label="每小時偵測數長條圖"></div>
+          <div class="flex justify-between text-xs text-base-content/60 mt-2 tabular-nums">
+            <span id="hs-hourly-start">24 小時前</span>
+            <span>現在</span>
+          </div>
+        </section>
+        <section class="lg:col-span-4 surface-card p-5 space-y-4">
+          <h2 class="font-display text-lg font-bold">圖層與圖例</h2>
+          <div id="hs-layers" class="space-y-2"></div>
+          <div id="hs-legend" class="flex flex-wrap gap-x-4 gap-y-2 text-xs text-base-content/75 pt-1"></div>
+        </section>
+      </div>
+
+      <section class="surface-card p-5 sm:p-6 mt-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4">
+          <div>
+            <h2 class="font-display text-lg font-bold">民眾通報與走失協尋的狗</h2>
+            <p id="hs-reports-desc" class="text-sm text-base-content/65 mt-1"></p>
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <a href="report-found.html" class="btn btn-sm btn-primary"><i data-lucide="camera" class="w-4 h-4"></i>通報看到的狗</a>
+            <a href="reports.html" class="btn btn-sm btn-outline">全部通報</a>
+          </div>
+        </div>
+        <div id="hs-reports"><p class="text-sm text-base-content/60 py-6 text-center">讀取民眾通報中…</p></div>
+      </section>
+
+      <section class="surface-card p-5 sm:p-6 mt-6">
+        <h2 class="font-display text-lg font-bold mb-4">系統怎麼運作？</h2>
+        <ol class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+          <li class="rounded-xl bg-base-200 p-4">
+            <p class="text-xs font-semibold text-primary tabular-nums">STEP 1・鏡頭辨識</p>
+            <p class="mt-1.5 text-base-content/75 leading-relaxed">YOLOv8 預訓練模型（COCO 類別「dog」）逐格判斷畫面中有沒有狗，並用 ByteTrack 追蹤，避免同一隻狗被重複計算。</p>
+          </li>
+          <li class="rounded-xl bg-base-200 p-4">
+            <p class="text-xs font-semibold text-primary tabular-nums">STEP 2・上傳 Firebase</p>
+            <p class="mt-1.5 text-base-content/75 leading-relaxed">每 10 秒把鏡頭編號、座標、時間與狗隻數寫入 Firestore；網站只有讀取權限，資料無法從網頁竄改。</p>
+          </li>
+          <li class="rounded-xl bg-base-200 p-4">
+            <p class="text-xs font-semibold text-primary tabular-nums">STEP 3・結合民眾通報</p>
+            <p id="hs-step3" class="mt-1.5 text-base-content/75 leading-relaxed"></p>
+          </li>
+        </ol>
+        <p id="hs-footnote" class="text-xs text-base-content/60 mt-4 leading-relaxed"></p>
+      </section>
+    </main>
+
+    <div id="site-footer"></div>
+    <!-- 第三方套件（CDN） -->
+    <script src="https://cdn.jsdelivr.net/npm/lucide@1.89.0/dist/umd/lucide.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mapbox-gl@3.36.1/dist/mapbox-gl.js"></script>
+    <script type="module" src="js/app-hotspot.js"></script>
+  </body>
+</html>

@@ -346,7 +346,7 @@ function HotspotTeaser() {
   const steps = [
     { icon: 'camera', title: '鏡頭即時辨識', text: '校園鏡頭以 YOLOv8 模型判斷畫面中是否有狗，並追蹤數量。' },
     { icon: 'activity', title: '定時回報雲端', text: '每 10 秒把各監測點的狗狗數量上傳到 Firebase 資料庫。' },
-    { icon: 'flame', title: '熱區自動排名', text: '統計一段時間內每個區域出現的次數，地圖上標出高 / 中 / 低熱區。' },
+    { icon: 'flame', title: '結合民眾通報', text: '鏡頭偵測加上本站民眾通報與走失協尋，依熱度排名，地圖上標出高 / 中 / 低熱區。' },
   ];
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">

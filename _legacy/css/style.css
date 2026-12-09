@@ -1,5 +1,5 @@
 /* 浪浪回家 Stray Home — 全站樣式
- * 搭配 Tailwind CSS（瀏覽器 CDN 版）與 daisyUI（CDN）使用，不需 Node.js 建置。
+ * 搭配預先編譯的 css/tailwind.css（Tailwind + daisyUI，由 npm run build:legacy-css 產生）使用。
  */
 
 /* 先宣告圖層順序，讓 Tailwind 的 utilities 能覆蓋下方 base 樣式 */
@@ -452,4 +452,14 @@ html.i18n-pending body {
   to {
     background-position: -200% 0;
   }
+}
+
+/* ===== 流浪狗熱點分析 ===== */
+/* 現場鏡頭偵測到狗時，對應的熱區排行閃一下 */
+@keyframes hotspot-flash {
+  0%, 100% { background-color: transparent; }
+  20%, 60% { background-color: color-mix(in oklab, var(--color-primary) 22%, transparent); }
+}
+.hotspot-flash {
+  animation: hotspot-flash 1.6s ease-in-out 2;
 }

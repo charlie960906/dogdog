@@ -90,13 +90,15 @@ export function findHotspots(sightings, cellMin = DEFAULT_CELL_MIN) {
  * 固定熱區：每個監測點一個熱區，沒有資料時次數 = 0。
  * 鏡頭回報：鏡頭名稱相同、或位置落在半徑內，就算進該熱區（每筆只算一次）。
  * 民眾通報（選用）：落在 reportRadius 公尺內的通報，算進「最近」的熱區。
- * 熱度分數 score = 鏡頭偵測隻次 + 通報件數 × reportWeight；依分數排名，同分時照 zones 的順序。
+ * 狗數 dogs = 每小時平均隻數 = 時間窗內偵測隻次 ÷ hours（四捨五入到小數 1 位）；total = 原始累計隻次。
+ * 熱度分數 score = 每小時平均隻數 + 通報件數 × reportWeight；依分數排名，同分時照 zones 的順序。
  */
-export function zoneHotspots(sightings, zones, reports = [], { reportWeight = 0, reportRadius = 300 } = {}) {
+export function zoneHotspots(sightings, zones, reports = [], { reportWeight = 0, reportRadius = 300, hours = 1 } = {}) {
   const result = zones.map((z) => ({
     lat: z.lat,
     lng: z.lng,
     dogs: 0,
+    total: 0,
     reports: 0,
     score: 0,
     cells: 1,
@@ -106,13 +108,17 @@ export function zoneHotspots(sightings, zones, reports = [], { reportWeight = 0,
   for (const s of sightings) {
     let idx = zones.findIndex((z) => z.camera_id === s.camera_id);
     if (idx < 0) idx = zones.findIndex((z) => distanceM(z.lat, z.lng, s.lat, s.lng) <= (z.radius_m || 150));
-    if (idx >= 0) result[idx].dogs += s.dog_count;
+    if (idx >= 0) result[idx].total += s.dog_count;
   }
   for (const r of reports) {
     const idx = nearestZoneIndex(zones, r.lat, r.lng, reportRadius);
     if (idx >= 0) result[idx].reports += 1;
   }
-  result.forEach((h) => (h.score = h.dogs + h.reports * reportWeight));
+  const div = Math.max(hours, 1);
+  result.forEach((h) => {
+    h.dogs = round(h.total / div, 1);
+    h.score = round(h.dogs + h.reports * reportWeight, 1);
+  });
   result.sort((a, b) => b.score - a.score); // 穩定排序：同分維持原順序
   const top = result.length ? result[0].score : 0;
   result.forEach((h, i) => {
@@ -179,6 +185,16 @@ export function cameraSummary(sightings) {
     .sort((a, b) => b.dogs - a.dogs);
 }
 
+/**
+ * 實際有資料的小時數：從時間窗內最早一筆回報到現在（至少 1 小時、最多 hours）。
+ * 資料只累積了 24 小時卻選「最近 7 天」時，用 24 去平均，才不會把平均值稀釋掉。
+ */
+export function coveredHours(sightings, now, hours) {
+  if (!sightings.length) return Math.max(hours, 1);
+  const first = Math.min(...sightings.map((s) => s.ts));
+  return Math.min(Math.max(Math.ceil((now - first) / 3600), 1), Math.max(hours, 1));
+}
+
 /** 每小時狗數（最舊的在前） */
 export function hourlyCounts(sightings, now, hours) {
   const buckets = new Array(hours).fill(0);
@@ -187,4 +203,35 @@ export function hourlyCounts(sightings, now, hours) {
     if (idx >= 0 && idx < hours) buckets[idx] += s.dog_count;
   }
   return buckets;
+}
+
+/**
+ * 同一個地點（約 1 公尺內）的民眾通報合併成一個地圖點，避免圓點和字疊在一起。
+ * 回傳 GeoJSON：count = 件數；source = 'found' / 'lost' / 'mixed'；items = 該點所有通報（JSON 字串）
+ */
+export function reportPointsGeojson(reports) {
+  const groups = new Map();
+  for (const r of reports) {
+    const k = `${round(r.lat, 5)},${round(r.lng, 5)}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  }
+  return {
+    type: "FeatureCollection",
+    features: [...groups.values()].map((list) => {
+      const sources = new Set(list.map((r) => r.source));
+      return {
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [list[0].lng, list[0].lat] },
+        properties: {
+          count: list.length,
+          source: sources.size > 1 ? "mixed" : list[0].source,
+          label: list.length > 1 ? String(list.length) : list[0].source === "lost" ? "失" : "發",
+          items: JSON.stringify(
+            list.map((r) => ({ id: r.id, source: r.source, sourceLabel: r.sourceLabel, name: r.name, date: r.date, location: r.location, zoneCamera: r.zoneCamera || "" }))
+          ),
+        },
+      };
+    }),
+  };
 }

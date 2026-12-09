@@ -31,7 +31,8 @@ React 網站，整合兩個部分：
 | `public/` | 不經打包的檔案：圖示、PWA（`sw.js`、`manifest.webmanifest`）、Cloudflare 用的 `_redirects` |
 | `firestore.rules` | Firestore 安全規則：網站只能讀、不能寫 |
 | `firebase.json` | Firebase Hosting 設定（把網站放上網路用） |
-| `_legacy/` | 改成 React 之前的舊版網站（多頁 HTML 與舊的熱點網頁），僅供參考，不會部署 |
+| `_legacy/` | 舊版多頁 HTML 網站（不會部署）。也有 `hotspot.html` 熱點分析頁，功能和 React 版相同；`web/`、`server/` 是更早的熱點網頁與本地伺服器 |
+| `scripts/build-legacy-css.mjs` | 把舊版網站用到的 Tailwind + daisyUI 預先編譯成 `_legacy/css/tailwind.css`（`npm run build:legacy-css`；改了舊版的 class 要重跑） |
 
 ## 設定好 Firebase 之後的日常使用
 
@@ -48,6 +49,8 @@ npm run dev
 ```
 
 打開 <http://localhost:5173/hotspot>。要產生正式版檔案用 `npm run build`（輸出到 `dist/`）。
+
+舊版網站不用建置，用小伺服器開就好：`python -m http.server 5510 -d _legacy`，打開 <http://localhost:5510/hotspot.html>。
 
 ## 部署到 Cloudflare Pages（網站上線）
 

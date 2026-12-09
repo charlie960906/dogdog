@@ -24,24 +24,34 @@ function openCacheDb() {
   });
 }
 
+// IndexedDB 偶爾會卡住（例如容量不足時交易被中止），最多等 1.5 秒就放棄快取、直接抓網路資料
+function withTimeout(promise, ms, fallback) {
+  return Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(fallback), ms))]);
+}
+
 async function readIdbCache(key, ttlMs) {
   try {
-    const db = await openCacheDb();
+    const db = await withTimeout(openCacheDb(), 1500, null);
     if (!db) return null;
-    return await new Promise((resolve) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.get(key);
-      req.onsuccess = () => {
-        const entry = req.result;
-        if (!entry || Date.now() - entry.savedAt > ttlMs) {
-          resolve(null);
-        } else {
-          resolve(entry.data);
-        }
-      };
-      req.onerror = () => resolve(null);
-    });
+    return await withTimeout(
+      new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.get(key);
+        req.onsuccess = () => {
+          const entry = req.result;
+          if (!entry || Date.now() - entry.savedAt > ttlMs) {
+            resolve(null);
+          } else {
+            resolve(entry.data);
+          }
+        };
+        req.onerror = () => resolve(null);
+        tx.onabort = () => resolve(null);
+      }),
+      1500,
+      null
+    );
   } catch {
     return null;
   }
@@ -57,6 +67,8 @@ async function writeIdbCache(key, data) {
       store.put({ savedAt: Date.now(), data }, key);
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
+      // 容量不足（QuotaExceeded）時交易會被中止，只會觸發 abort；沒處理的話會永遠卡住
+      tx.onabort = () => resolve();
     });
   } catch {
     // Ignore storage quota issues gracefully
@@ -181,7 +193,18 @@ function parseGvizResponse(text) {
     .filter(Boolean);
 }
 
-async function fetchSheetRecords(sheetConfig, { forceRefresh = false, ttlMs = 3 * 60 * 1000 } = {}) {
+// 同一張試算表同時被多個區塊要求時（例如首頁的數字卡與轉盤），只下載一次
+const inflight = new Map();
+
+function fetchSheetRecords(sheetConfig, options = {}) {
+  const key = `${sheetConfig.key}:${options.forceRefresh ? 'force' : 'normal'}`;
+  if (!inflight.has(key)) {
+    inflight.set(key, loadSheetRecords(sheetConfig, options).finally(() => inflight.delete(key)));
+  }
+  return inflight.get(key);
+}
+
+async function loadSheetRecords(sheetConfig, { forceRefresh = false, ttlMs = 3 * 60 * 1000 } = {}) {
   const cacheKey = `sheet:${sheetConfig.key}`;
   if (!forceRefresh) {
     const mem = memoryCache.get(cacheKey);
@@ -203,7 +226,8 @@ async function fetchSheetRecords(sheetConfig, { forceRefresh = false, ttlMs = 3 
   const rows = parseGvizResponse(text);
 
   memoryCache.set(cacheKey, { savedAt: Date.now(), data: rows });
-  await writeIdbCache(cacheKey, rows);
+  // 寫入離線快取不必等它完成，資料先回傳給畫面
+  writeIdbCache(cacheKey, rows);
   return rows;
 }
 

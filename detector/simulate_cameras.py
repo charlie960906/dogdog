@@ -20,26 +20,35 @@ import time
 from demo_config import DEMO_CAMERA
 from firebase_store import add_sightings, clear_sightings
 
-# 虛擬鏡頭：名稱、位置、熱門程度（平均每小時大約幾隻狗）
+# 虛擬鏡頭：名稱、位置、熱門程度 rate = 一整天平均每小時幾隻狗（網頁熱區顯示的就是這個平均，約 4～10 隻）
 # ※ 電腦鏡頭那支（demo_config.py 的 CAM-03）永遠不模擬，它的資料只來自 detect_dogs.py
 CAMERAS = [
-    {"camera_id": "CAM-01 東側門",     "lat": 24.1225, "lng": 120.6795, "rate": 2.4},
-    {"camera_id": "CAM-02 圖書館旁",   "lat": 24.1213, "lng": 120.6750, "rate": 1.2},
-    {"camera_id": "CAM-04 宿舍區",     "lat": 24.1255, "lng": 120.6720, "rate": 0.9},
-    {"camera_id": "CAM-05 校外街口",   "lat": 24.1290, "lng": 120.6810, "rate": 2.0},
-    {"camera_id": "CAM-06 市場周邊",   "lat": 24.1150, "lng": 120.6830, "rate": 1.5},
-    {"camera_id": "CAM-07 公園",       "lat": 24.1300, "lng": 120.6690, "rate": 0.4},
-    {"camera_id": "CAM-08 停車場",     "lat": 24.1170, "lng": 120.6700, "rate": 0.3},
+    {"camera_id": "CAM-01 東側門",     "lat": 24.1225, "lng": 120.6795, "rate": 7.6},
+    {"camera_id": "CAM-02 圖書館旁",   "lat": 24.1213, "lng": 120.6750, "rate": 6.4},
+    {"camera_id": "CAM-04 宿舍區",     "lat": 24.1255, "lng": 120.6720, "rate": 5.6},
+    {"camera_id": "CAM-05 校外街口",   "lat": 24.1290, "lng": 120.6810, "rate": 7.2},
+    {"camera_id": "CAM-06 市場周邊",   "lat": 24.1150, "lng": 120.6830, "rate": 6.8},
+    {"camera_id": "CAM-07 公園",       "lat": 24.1300, "lng": 120.6690, "rate": 5.2},
+    {"camera_id": "CAM-08 停車場",     "lat": 24.1170, "lng": 120.6700, "rate": 4.9},
 ]
 # 保險：電腦鏡頭的名稱不能出現在模擬清單裡
 CAMERAS = [c for c in CAMERAS if c["camera_id"] != DEMO_CAMERA["camera_id"]]
 
 
+def _raw_activity(hour):
+    # 用「離某時刻幾小時」繞一圈計算，23 點和 0 點才會接得起來
+    def bump(center, width):
+        d = min(abs(hour - center), 24 - abs(hour - center))
+        return math.exp(-(d ** 2) / width)
+    return 1.0 + 0.35 * bump(6.5, 8) + 0.45 * bump(20.5, 12)
+
+
+_MEAN = sum(_raw_activity(h) for h in range(24)) / 24
+
+
 def activity(hour):
-    """一天中流浪狗的活動量：清晨與傍晚到深夜比較多。"""
-    morning = math.exp(-((hour - 6) ** 2) / 6)
-    evening = math.exp(-((hour - 21) ** 2) / 10)
-    return 0.25 + 1.2 * morning + 1.5 * evening
+    """一天中流浪狗的活動量（24 小時平均 = 1）：清晨與傍晚到晚上比較多、白天和深夜比較少。"""
+    return _raw_activity(hour) / _MEAN
 
 
 def poisson(lam):
@@ -97,7 +106,8 @@ def live(args, interval):
         hour_of_day = time.localtime().tm_hour
         batch = []
         for cam in CAMERAS:
-            n = poisson(cam["rate"] * activity(hour_of_day) * 0.3)
+            # 每輪的期望值 = 每小時 rate × 活動量 × (間隔秒數 / 3600)，即時資料才會跟過去資料同一個量級
+            n = poisson(cam["rate"] * activity(hour_of_day) * interval / 3600)
             if n > 0:
                 batch.append(make_report(cam, time.time(), n))
         if batch:

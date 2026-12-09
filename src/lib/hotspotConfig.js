@@ -53,5 +53,5 @@ export const TIME_WINDOWS = [
 export const REPORT_DAYS = 30;
 // 通報地址是用文字查出來的座標，沒有鏡頭準，所以用比較大的半徑歸到最近的熱區
 export const REPORT_RADIUS_M = 300;
-// 一件民眾通報在熱度分數裡等於幾隻次鏡頭偵測；設成 0 就只用鏡頭排名
-export const REPORT_WEIGHT = 5;
+// 一件民眾通報在熱度分數裡等於「每小時平均幾隻」；熱區狗數是每小時平均（約 4～10 隻），所以權重用 1。設成 0 就只用鏡頭排名
+export const REPORT_WEIGHT = 1;
