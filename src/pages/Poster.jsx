@@ -82,7 +82,7 @@ function PosterSheet({ item, contact, reward }) {
           <p>掃描查看最新協尋資訊</p>
         </div>
       </footer>
-      <p className="poster-credit">浪浪回家 Stray Home · 台灣流浪動物公益通報平台</p>
+      <p className="poster-credit">浪浪回家 Stray Home · 台灣流浪動物通報平台</p>
     </>
   );
 }

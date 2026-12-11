@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import Icon from './Icon.jsx';
+import AiChat from './AiChat.jsx';
 import { SITE_CONFIG } from '../lib/config.js';
 import { isEnglish, toggleLang } from '../lib/i18n.js';
 import { toggleTheme } from '../lib/theme.js';
@@ -38,6 +39,8 @@ function Header() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const moreRef = useRef(null);
+  const drawerRef = useRef(null);
+  const drawerToggleRef = useRef(null);
   const isSubActive = NAV_SUBMENU.some((item) => item.href === pathname);
   const favCount = favorites.length;
 
@@ -50,6 +53,8 @@ function Header() {
   useEffect(() => {
     const onDocClick = (e) => {
       if (moreRef.current && !moreRef.current.contains(e.target)) setMoreOpen(false);
+      // 點選單外的地方就收起手機版選單（選單浮在內容上方，不會把頁面往下推）
+      if (!drawerRef.current?.contains(e.target) && !drawerToggleRef.current?.contains(e.target)) setDrawerOpen(false);
     };
     document.addEventListener('click', onDocClick);
     return () => document.removeEventListener('click', onDocClick);
@@ -69,6 +74,7 @@ function Header() {
         </Link>
 
         <nav aria-label="主導覽列" className="hidden lg:flex items-center gap-6 text-sm font-medium text-base-content/80">
+          <TopLink to="/">首頁</TopLink>
           <TopLink to="/map">探索地圖</TopLink>
           <TopLink to="/adopt">待領養</TopLink>
           <TopLink to="/shelters" also={['/shelter']}>
@@ -96,7 +102,6 @@ function Header() {
               ))}
             </div>
           </div>
-          <TopLink to="/report-lost">刊登走失</TopLink>
         </nav>
 
         <div className="flex items-center gap-2.5 shrink-0">
@@ -133,6 +138,7 @@ function Header() {
             通報發現
           </Link>
           <button
+            ref={drawerToggleRef}
             type="button"
             onClick={() => setDrawerOpen((v) => !v)}
             aria-label="開啟選單"
@@ -144,7 +150,10 @@ function Header() {
         </div>
       </div>
 
-      <div className={`${drawerOpen ? '' : 'hidden'} lg:hidden border-t border-base-content/10 bg-base-100 px-4 py-4 space-y-1`}>
+      <div
+        ref={drawerRef}
+        className={`${drawerOpen ? '' : 'hidden'} lg:hidden absolute left-0 right-0 top-full z-50 max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-b border-base-content/10 bg-base-100 shadow-xl px-4 py-4 space-y-1`}
+      >
         {drawerLink('/', '首頁')}
         {drawerLink('/map', '探索地圖')}
         {drawerLink('/adopt', '政府待領養動物')}
@@ -178,7 +187,7 @@ function Footer() {
   const { pathname } = useLocation();
   return (
     <footer className={`${pathname === '/poster' ? 'no-print ' : ''}border-t border-base-content/10 bg-base-200/70 mt-16`}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-6">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="md:col-span-1">
             <Link to="/" className="font-display text-xl font-bold text-base-content">
@@ -216,13 +225,13 @@ function Footer() {
             </ul>
             <div className="mt-4 text-xs text-base-content/60 space-y-1 leading-relaxed">
               <p>領養請親臨各公立收容所現場評估互動，本平台不設置線上認養申請表。</p>
-              <p>民眾通報之聯絡方式依個資保護原則不公開顯示。</p>
+              <p>民眾通報的聯絡方式由通報人提供並公開顯示，請僅用於協尋聯繫。</p>
             </div>
           </div>
         </div>
 
-        <div className="border-t border-base-content/10 mt-10 pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-base-content/60">
-          <p>© {new Date().getFullYear()} 浪浪回家 Stray Home · 台灣流浪動物公益資訊平台</p>
+        <div className="site-footer-bottom border-t border-base-content/10 mt-10 pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-base-content/60">
+          <p>{`© ${new Date().getFullYear()} 浪浪回家 Stray Home · 台灣流浪動物資訊平台`}</p>
           <p>資料串接：Google Sheets 公開資料 · 新文易數 tag.observe.tw · Mapbox · Firebase</p>
         </div>
       </div>
@@ -262,6 +271,8 @@ function ScrollToTop() {
 
 export default function Layout() {
   useSpaLinks();
+  // 協尋海報頁是要列印的版面，不放聊天按鈕
+  const { pathname } = useLocation();
   return (
     <>
       <ScrollToTop />
@@ -269,6 +280,7 @@ export default function Layout() {
       <Outlet />
       <Footer />
       <BackToTop />
+      {pathname !== '/poster' && <AiChat />}
     </>
   );
 }

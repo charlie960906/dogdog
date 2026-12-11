@@ -15,7 +15,7 @@ const StatsReports = lazy(() => import('./pages/StatsReports.jsx'));
 const News = lazy(() => import('./pages/News.jsx'));
 const Timeline = lazy(() => import('./pages/Timeline.jsx'));
 const AdoptGuide = lazy(() => import('./pages/AdoptGuide.jsx'));
-const ReportForm = lazy(() => import('./pages/ReportForm.jsx'));
+const ReportPage = lazy(() => import('./pages/ReportForm.jsx'));
 const Favorites = lazy(() => import('./pages/Favorites.jsx'));
 const Poster = lazy(() => import('./pages/Poster.jsx'));
 const Hotspot = lazy(() => import('./pages/Hotspot.jsx'));
@@ -48,8 +48,8 @@ export default function App() {
           <Route path="news" element={<News />} />
           <Route path="timeline" element={<Timeline />} />
           <Route path="adopt-guide" element={<AdoptGuide />} />
-          <Route path="report-found" element={<ReportForm key="found" kind="found" />} />
-          <Route path="report-lost" element={<ReportForm key="lost" kind="lost" />} />
+          <Route path="report-found" element={<ReportPage />} />
+          <Route path="report-lost" element={<ReportPage />} />
           <Route path="favorites" element={<Favorites />} />
           <Route path="hotspot" element={<Hotspot />} />
           <Route path="poster" element={<Poster />} />

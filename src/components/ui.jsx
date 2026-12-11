@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon.jsx';
+import { Golden72Badge } from './Golden72.jsx';
 import { favoriteKey, toggleFavorite } from '../lib/favorites.js';
 import { showToast } from '../lib/theme.js';
 import { t } from '../lib/i18n.js';
@@ -127,6 +128,11 @@ export function ReportCard({ item }) {
     <article className="surface-card surface-card-hover overflow-hidden flex flex-col relative">
       <Link to={detailUrl} className="block relative bg-base-200 overflow-hidden">
         <AnimalPhoto photoUrl={item.photoUrl} animalType={item.animalType} alt={item.name} className="w-full h-52 object-cover" />
+        {item.source === 'lost' && (
+          <div className="absolute left-3 bottom-3">
+            <Golden72Badge item={item} />
+          </div>
+        )}
       </Link>
       <FavoriteButton
         snapshot={{

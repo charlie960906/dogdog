@@ -380,7 +380,7 @@ function HotspotTeaser() {
 }
 
 export default function Home() {
-  useDocumentTitle('浪浪回家 Stray Home — 台灣流浪動物公益通報與認養平台');
+  useDocumentTitle('浪浪回家 Stray Home — 台灣流浪動物通報與認養平台');
   const reports = useAsync(({ forceRefresh }) => fetchCommunityReports({ forceRefresh }));
   const adoptCount = useAsync(() => fetchOpenAdoptAnimals().then((l) => l.length));
   const shelterCount = useAsync(() => fetchShelters().then((l) => l.length));
@@ -391,7 +391,7 @@ export default function Home() {
     <main className="flex-1">
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-10">
         <div className="max-w-3xl">
-          <p className="text-xs font-medium tracking-wide text-secondary mb-3">台灣流浪動物公益協尋與公立收容資訊平台</p>
+          <p className="text-xs font-medium tracking-wide text-secondary mb-3">台灣流浪動物協尋與公立收容資訊平台</p>
           <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold leading-tight text-base-content">讓每一隻在外徘徊的毛孩，都被安全看見並找到回家的路</h1>
           <p className="text-base text-base-content/75 mt-5 leading-relaxed">
             在街角發現需要協助的浪浪，或是心愛的寵物意外走失？透過即時通報協尋、全國公立動物之家認養資料與互動地圖，我們一起縮短牠們等待的時間。
@@ -421,7 +421,7 @@ export default function Home() {
         <div className="flex items-end justify-between gap-4 mb-6">
           <div>
             <h2 className="font-display text-2xl sm:text-3xl font-bold">本站即時通報與協尋</h2>
-            <p className="text-sm text-base-content/70 mt-1">同步自 Google Sheets 民眾通報資料，聯絡方式受隱私保護不公開顯示。</p>
+            <p className="text-sm text-base-content/70 mt-1">同步自 Google Sheets 民眾通報資料。</p>
           </div>
           <Link to="/reports" className="btn btn-sm btn-outline whitespace-nowrap shrink-0">
             查看全部通報與協尋

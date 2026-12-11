@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import MiniMap from '../components/MiniMap.jsx';
+import { Golden72Panel } from '../components/Golden72.jsx';
 import { AnimalPhoto, EmptyState, ErrorAlert, FavoriteButton } from '../components/ui.jsx';
 import { fetchFoundReports, fetchGovernmentAnimals, fetchLostReports, fetchShelters } from '../lib/data.js';
 import { govPetSnapshot, reportSnapshot } from '../lib/favorites.js';
@@ -23,6 +24,28 @@ async function loadPet(source, id) {
     shelters.find((s) => pet.hasOfficialShelterName && (pet.shelterName.includes(s.shelterName) || s.shelterName.includes(pet.shelterName))) ||
     null;
   return { kind: 'gov', pet, matchedShelter };
+}
+
+// 聯絡方式：Email 與電話做成可點的連結，其他（例如 LINE ID）顯示文字
+function Contact({ contact }) {
+  const text = String(contact || '').trim();
+  if (!text) return <span className="text-base-content/60 font-normal">未提供聯絡方式</span>;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) {
+    return (
+      <a href={`mailto:${text}`} className="link link-primary">
+        {text}
+      </a>
+    );
+  }
+  const digits = text.replace(/[\s()-]/g, '');
+  if (/^\+?\d{8,15}$/.test(digits)) {
+    return (
+      <a href={`tel:${digits}`} className="link link-primary tabular-nums">
+        {text}
+      </a>
+    );
+  }
+  return text;
 }
 
 function Row({ label, children, className = '' }) {
@@ -169,6 +192,8 @@ function CommunityPet({ item }) {
           <h1 className="font-display text-3xl font-bold">{item.name}</h1>
         </div>
 
+        {isLost && <Golden72Panel item={item} />}
+
         <dl className="divide-y divide-base-content/10 text-sm">
           <Row label={isLost ? '走失日期' : '發現日期'} className="tabular-nums">
             {item.date || '未提供'}
@@ -189,8 +214,8 @@ function CommunityPet({ item }) {
               ))}
             </Row>
           )}
-          <Row label="聯絡方式" className="text-base-content/70">
-            依個人資料保護原則，通報人／飼主聯絡方式不公開顯示。
+          <Row label="聯絡方式" className="font-medium break-all">
+            <Contact contact={item.contact} />
           </Row>
         </dl>
 

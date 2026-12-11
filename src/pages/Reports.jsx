@@ -101,7 +101,7 @@ export default function Reports() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold">全部通報與協尋</h1>
-          <p className="text-sm text-base-content/70 mt-1">同步自 Google Sheets 民眾通報資料，聯絡方式受隱私保護不公開顯示。</p>
+          <p className="text-sm text-base-content/70 mt-1">同步自 Google Sheets 民眾通報資料。</p>
           <p className="text-xs text-base-content/60 mt-1 tabular-nums">
             {reports.data ? `共 ${filtered.length.toLocaleString('zh-TW')} 筆（全部 ${all.length.toLocaleString('zh-TW')} 筆）` : ''}
           </p>
